@@ -1,5 +1,5 @@
 // ===== 학생 화면 =====
-import { auth, db, QUESTIONS, GRADE, MAX_GROUP, GROUP_COUNT, MIN_REASON, nonSpaceLen, esc } from "./common.js";
+import { auth, db, QUESTIONS, GRADE, MAX_GROUP, GROUP_COUNT, MIN_REASON, nonSpaceLen, esc, phasesFor } from "./common.js";
 import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { ref, onValue, get, set, update, onDisconnect, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -100,27 +100,56 @@ function startPresence() {
     (ev === "visibilitychange" ? document : window).removeEventListener(ev, vis)));
 }
 
-// ---------- 현재 문제 데이터 구독 ----------
+// ---------- 문제 데이터 구독 ----------
+// 선생님이 넘기기: 지금 열린 문제만 / 각자 속도로: 8문제 전체
+let A = {}, F = {}, G = {};     // 문제별 내 답 · 토의 후 내 생각 · 우리 모둠 답
+let loaded = new Set(), expected = 0;
+const isSelf = () => meta?.pace === "self";
+
 function syncQ() {
-  const q = meta?.current?.q;
-  const key = (me && q >= 0 && q < QUESTIONS.length) ? `${q}` : null;
+  let qs = [];
+  if (me && meta) {
+    if (isSelf()) { if (meta.current?.phase !== "wait") qs = QUESTIONS.map((_, i) => i); }
+    else { const q = meta.current?.q; if (q >= 0 && q < QUESTIONS.length) qs = [q]; }
+  }
+  const key = qs.length ? qs.join(",") + "|" + (student?.group || "") : null;
   if (key === watchingQ) return;
   qUnsubs.forEach(f => f()); qUnsubs = []; watchingQ = key;
-  myAns = myAfter = grpChoice = null;
-  if (key === null) return;
-  qUnsubs.push(onValue(P(`answers/${q}/${me}`), s => { myAns = s.val(); render(); }, () => {}));
-  if (meta.mode === "group") {
-    qUnsubs.push(onValue(P(`after/${q}/${me}`), s => { myAfter = s.val(); render(); }, () => {}));
-    if (student?.group) qUnsubs.push(onValue(P(`groupChoice/${q}/${student.group}`), s => { grpChoice = s.val(); render(); }, () => {}));
+  A = {}; F = {}; G = {}; loaded = new Set(); expected = 0;
+  const watch = (id, path, store, q) => {
+    expected++;
+    qUnsubs.push(onValue(P(path), s => { store[q] = s.val(); loaded.add(id); render(); }, () => { loaded.add(id); render(); }));
+  };
+  qs.forEach(q => {
+    watch(`a${q}`, `answers/${q}/${me}`, A, q);
+    if (meta.mode === "group") {
+      watch(`f${q}`, `after/${q}/${me}`, F, q);
+      if (student?.group) watch(`g${q}`, `groupChoice/${q}/${student.group}`, G, q);
+    }
+  });
+}
+
+// 지금 내가 해야 할 단계
+function myStep() {
+  const cur = meta?.current || { q: -1, phase: "wait" };
+  if (!isSelf() || cur.phase === "wait") return cur;
+  if (loaded.size < expected) return { q: -1, phase: "loading" };
+  for (let q = 0; q < QUESTIONS.length; q++) {
+    for (const p of phasesFor(meta)) {
+      if (p === "answer" && !A[q]) return { q, phase: "answer" };
+      if (p === "group" && !F[q]) return { q, phase: "group" };
+    }
   }
+  return { q: QUESTIONS.length, phase: "end" };
 }
 
 // ---------- 화면 ----------
 function show(html) { $app.innerHTML = html; }
 
 function render() {
-  const cur = meta?.current || { q: -1, phase: "wait" };
-  const key = JSON.stringify([sid, !!meta, meta?.status, me, cur.q, cur.phase, !!myAns, !!myAfter, grpChoice?.choice || null]);
+  const cur = myStep();
+  myAns = A[cur.q] ?? null; myAfter = F[cur.q] ?? null; grpChoice = G[cur.q] ?? null;
+  const key = JSON.stringify([sid, !!meta, meta?.status, meta?.pace, me, cur.q, cur.phase, !!myAns, !!myAfter, grpChoice?.choice || null]);
   if (key === lastKey) return;
   lastKey = key;
 
@@ -137,9 +166,10 @@ function render() {
 
   const q = cur.q;
   if (cur.phase === "wait") return show(`<div class="center"><div class="big">✅</div><h1>입장 완료!</h1>
-    <p class="sub">선생님이 첫 문제를 열 때까지 기다려 주세요.</p></div>`);
+    <p class="sub">${isSelf() ? "선생님이 시작을 누르면 1번부터 내 속도로 풀 수 있어요." : "선생님이 첫 문제를 열 때까지 기다려 주세요."}</p></div>`);
+  if (cur.phase === "loading") return show(`<div class="center"><div class="big">⏳</div><p class="sub">불러오는 중…</p></div>`);
   if (cur.phase === "end") return show(`<div class="center"><div class="big">🎉</div><h1>8문제 모두 끝!</h1>
-    <p class="sub">수고했어요. 앞 화면을 봐 주세요.</p></div>`);
+    <p class="sub">수고했어요. ${isSelf() ? "선생님 안내를 기다려 주세요." : "앞 화면을 봐 주세요."}</p></div>`);
   if (cur.phase === "answer") return myAns ? renderMine(q, "제출 완료! 다른 친구들을 기다려 주세요.") : renderAnswerForm(q);
   if (cur.phase === "group") return renderGroup(q);
   if (cur.phase === "reveal") return renderMine(q, "결과 공개! 앞 화면을 봐 주세요 👀");

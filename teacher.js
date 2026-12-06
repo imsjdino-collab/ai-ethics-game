@@ -26,7 +26,7 @@ const pct = (n, t) => (t ? Math.round((n / t) * 100) : 0);
 const fmtDate = ts => { if (!ts) return ""; const d = new Date(ts);
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const gradeOf = m => m?.grade ?? GRADE;
-const sessLabel = m => `${gradeOf(m)}-${m.cls}반 · ${m.mode === "group" ? "모둠" : "개별"} · ${fmtDate(m.createdAt)}`;
+const sessLabel = m => `${gradeOf(m)}-${m.cls}반 · ${m.mode === "group" ? "모둠" : "개별"}${m.pace === "self" ? " · 각자" : ""} · ${fmtDate(m.createdAt)}`;
 const nameOf = st => showNames ? esc(st?.name || "") : "•••";
 
 // ---------- 로그인 ----------
@@ -98,6 +98,22 @@ function submittedFor(c, num) {
   return null;
 }
 
+// 각자 속도로: 학생별 진도
+function progressOf(c, num) {
+  const { S, m } = c;
+  const ph = (m.mode === "individual") ? ["answer"] : (m.linked ? ["group"] : ["answer", "group"]);
+  let done = 0, qDone = [];
+  QUESTIONS.forEach((_, q) => {
+    let all = true;
+    ph.forEach(p => {
+      const ok = p === "answer" ? !!at(at(S.answers, q), num) : !!at(at(S.after, q), num);
+      if (ok) done++; else all = false;
+    });
+    qDone.push(all);
+  });
+  return { done, total: ph.length * QUESTIONS.length, qDone };
+}
+
 function tally(obj) {
   let A = 0, B = 0;
   list(obj).forEach(([, v]) => { if (v.choice === "A") A++; else if (v.choice === "B") B++; });
@@ -146,6 +162,13 @@ function controlHtml(c) {
   const isActive = selSid === activeSid && m.status === "open";
   const steps = buildSteps(m), i = stepIndex(m);
   const next = steps[i + 1], prev = steps[i - 1];
+  if (isActive && m.pace === "self") {
+    const started = c.cur.phase !== "wait";
+    return `<div class="card ctrl"><div class="state">${started ? "🏃 학생 각자 진행 중" : "학생 입장 중"}<small>${esc(sessLabel(m))}${m.linked && all[m.linked] ? ` · 연결: ${esc(sessLabel(all[m.linked].meta))}` : ""}</small></div>
+      ${started ? "" : `<button class="btn main" id="startSelf" style="font-size:17px;padding:11px 20px">▶ 시작하기</button>`}
+      <button class="btn" id="xlsx">📥 엑셀</button>
+      <button class="btn red" id="endSess">세션 종료</button></div>`;
+  }
   if (!isActive) {
     return `<div class="card ctrl"><div class="state">${esc(sessLabel(m))}<small>${m.status === "closed" ? "종료된 세션 · 결과 보기" : "진행 중이 아닌 세션"}</small></div>
       <button class="btn" id="reopen">다시 열기</button>
@@ -170,6 +193,17 @@ function stageHtml(c) {
       <div class="url">${esc(STUDENT_URL)}</div>
       <div style="margin-top:14px;font-size:22px;font-weight:800">${gradeOf(m)}학년 ${esc(m.cls)}반 · ${c.group ? "👥 모둠" : "🙋 개별"} — 입장 <span style="color:var(--main)">${on}명</span></div></div></div></div>`;
   }
+  if (m.pace === "self") {
+    const total = students.length;
+    const prog = students.map(([n]) => progressOf(c, n));
+    const fin = prog.filter(p => p.done === p.total).length;
+    const rows = QUESTIONS.map((Q, q) => {
+      const k = prog.filter(p => p.qDone[q]).length;
+      return `<div style="display:grid;grid-template-columns:60px 1fr;gap:10px;align-items:center;margin:6px 0"><b>${q + 1}번</b>
+        <div class="bar" style="margin:0">${k ? `<div style="flex:${k};background:var(--main)">${k}명</div>` : ""}${total - k ? `<div style="flex:${total - k};background:#eee;color:#999">${k ? "" : "0명"}</div>` : ""}</div></div>`;
+    }).join("");
+    return `<div class="card stage"><h2>진행 현황 <span class="sub" style="font-size:16px">8문제 모두 끝낸 학생 <b style="color:var(--main)">${fin}</b> / ${total}명</span></h2>${rows}</div>`;
+  }
   if (cur.phase === "end") {
     return `<div class="card stage" style="text-align:center;padding:40px"><div style="font-size:60px">🎉</div>
       <h2 style="font-size:30px">8문제 모두 끝!</h2><p class="sub">아래 결과 탭에서 문제별 결과를 다시 볼 수 있어요.</p></div>`;
@@ -191,6 +225,21 @@ function stageHtml(c) {
 function statsHtml(c) {
   const { S, m, cur, students } = c;
   if (selSid !== activeSid || m.status !== "open") return "";
+  if (m.pace === "self" && cur.phase !== "wait") {
+    const onS = students.filter(([n]) => c.presence(n) !== "off");
+    const offS = students.filter(([n]) => c.presence(n) === "off");
+    const awayS = students.filter(([n]) => c.presence(n) === "away");
+    const ns = arr => arr.map(([n]) => `${n}번`).join(", ");
+    const going = students.map(([n]) => [n, progressOf(c, n)]).filter(([, p]) => p.done < p.total);
+    return `<div class="card"><div class="stats">
+      <div class="stat">접속 <b>${onS.length}</b>명</div>
+      ${awayS.length ? `<div class="stat warn">🟡 다른 화면 ${awayS.length}명 · ${ns(awayS)}</div>` : ""}
+      ${offS.length ? `<div class="stat warn">⚪ 연결 끊김 ${offS.length}명 · ${ns(offS)}</div>` : ""}
+      ${going.length ? `<button class="btn ghost" id="missBtn">아직 진행 중 ${going.length}명 ${showMissing ? "▲" : "▼"}</button>` : ""}
+      </div>
+      ${showMissing && going.length ? `<div style="margin-top:10px;font-weight:700">${going.map(([n, p]) => `${n}번(${p.done}/${p.total})`).join(", ")}</div>` : ""}
+      <div class="legend" style="margin-top:8px">🟢 게임 화면 보는 중 · 🟡 다른 탭/앱으로 나감 · ⚪ 연결 끊김 (태블릿 화면이 꺼져도 잠깐 ⚪가 돼요)</div></div>`;
+  }
   const on = students.filter(([n]) => c.presence(n) !== "off");
   const off = students.filter(([n]) => c.presence(n) === "off");
   const away = students.filter(([n]) => c.presence(n) === "away");
@@ -221,7 +270,7 @@ function resultsHtml(c) {
   const open = m.status === "open" && selSid === activeSid;
   let vq = viewQ ?? Math.min(Math.max(cur.q, 0), QUESTIONS.length - 1);
   const tabs = QUESTIONS.map((_, i) => `<button data-q="${i}" class="${i === vq ? "on" : ""}">${i + 1}번</button>`).join("");
-  const hidden = open && ((vq === cur.q && cur.phase !== "reveal") || (cur.phase !== "end" && vq > cur.q));
+  const hidden = open && m.pace !== "self" && ((vq === cur.q && cur.phase !== "reveal") || (cur.phase !== "end" && vq > cur.q));
   let body;
   if (hidden) {
     body = `<p class="sub" style="padding:20px;text-align:center">🔒 아직 결과 공개 전이에요. <b>결과 공개</b>를 누르면 보여요.</p>`;
@@ -295,10 +344,11 @@ function rosterHtml(c) {
   const live = selSid === activeSid && m.status === "open";
   const dot = n => ({ on: "🟢", away: "🟡", off: "⚪" }[c.presence(n)]);
   const card = ([n, st]) => {
-    const sub = live ? submittedFor(c, n) : null;
+    const sub = live && m.pace !== "self" ? submittedFor(c, n) : null;
+    const pg = m.pace === "self" ? progressOf(c, n) : null;
     const gOpts = Array.from({ length: GROUP_COUNT }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === String(st.group) ? "selected" : ""}>${i + 1}모둠</option>`).join("");
     return `<div class="st ${sub ? "sub-ok" : ""}"><div class="top"><span>${n}번 ${st.leader ? "👑" : ""}</span>
-      <span>${live ? dot(n) : ""} ${sub === null ? "" : sub ? "✅" : "⬜"}</span></div>
+      <span>${live ? dot(n) : ""} ${pg ? (pg.done === pg.total ? "✅" : `${pg.done}/${pg.total}`) : sub === null ? "" : sub ? "✅" : "⬜"}</span></div>
       <div class="nm">${nameOf(st)}</div>
       <div class="acts">
         ${c.group ? `<select class="mv" data-n="${n}" style="font-size:12px;padding:2px;border-radius:6px">${gOpts}</select>
@@ -351,6 +401,7 @@ function bindAfterRender(c) {
     if (activeSid && activeSid !== selSid) u[`sessions/${activeSid}/meta/status`] = "closed";
     await update(ref(db), u);
   };
+  if ($("startSelf")) $("startSelf").onclick = () => update(ref(db, `${M}/meta`), { current: { q: 0, phase: "self" } });
   if ($("xlsx")) $("xlsx").onclick = () => exportXlsx(c);
   if ($("missBtn")) $("missBtn").onclick = () => { showMissing = !showMissing; render(); };
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { viewQ = +b.dataset.q; render(); });
@@ -409,10 +460,11 @@ document.getElementById("mOk").onclick = async () => {
   if (activeSid && all[activeSid]?.meta?.status === "open" &&
       !confirm("지금 진행 중인 세션이 있어요. 그 세션을 종료하고 새로 시작할까요?")) return;
   const md = mode();
+  const pace = document.querySelector('input[name="mPace"]:checked').value;
   const linked = md === "group" ? (document.getElementById("mLink").value || null) : null;
   const newRef = push(ref(db, "sessions"));
   const u = {
-    [`sessions/${newRef.key}/meta`]: { grade, cls, mode: md, linked, status: "open", createdAt: serverTimestamp(), current: { q: -1, phase: "wait" } },
+    [`sessions/${newRef.key}/meta`]: { grade, cls, mode: md, pace, linked, status: "open", createdAt: serverTimestamp(), current: { q: -1, phase: "wait" } },
     "control/activeSessionId": newRef.key
   };
   if (activeSid && all[activeSid]?.meta?.status === "open") u[`sessions/${activeSid}/meta/status`] = "closed";
