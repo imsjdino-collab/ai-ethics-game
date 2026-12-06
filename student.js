@@ -125,7 +125,7 @@ function render() {
   lastKey = key;
 
   $who.textContent = student
-    ? `${GRADE}-${meta?.cls}반 ${student.num}번 ${student.name}${student.group ? ` · ${student.group}모둠${student.leader ? " 👑" : ""}` : ""}`
+    ? `${meta?.grade ?? GRADE}-${meta?.cls}반 ${student.num}번 ${student.name}${student.group ? ` · ${student.group}모둠${student.leader ? " 👑" : ""}` : ""}`
     : "";
 
   if (!sid) return show(`<div class="center"><div class="big">🙋</div><h1>선생님이 시작할 때까지 기다려 주세요</h1>
@@ -162,7 +162,7 @@ function renderJoin() {
   const group = meta.mode === "group";
   const opts = Array.from({ length: GROUP_COUNT }, (_, i) => `<option value="${i + 1}">${i + 1}모둠</option>`).join("");
   show(`<div class="card">
-    <h1>${GRADE}학년 ${esc(meta.cls)}반 · ${group ? "모둠" : "개별"} 활동</h1>
+    <h1>${meta.grade ?? GRADE}학년 ${esc(meta.cls)}반 · ${group ? "모둠" : "개별"} 활동</h1>
     <p class="sub">번호와 이름을 정확하게 입력해 주세요.</p>
     <div class="row">
       <div><label class="f">번호</label><input id="num" type="number" min="1" max="40" inputmode="numeric" placeholder="예: 12"></div>

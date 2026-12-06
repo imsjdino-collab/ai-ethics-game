@@ -25,7 +25,8 @@ const byNum = (a, b) => (+a[0]) - (+b[0]);
 const pct = (n, t) => (t ? Math.round((n / t) * 100) : 0);
 const fmtDate = ts => { if (!ts) return ""; const d = new Date(ts);
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-const sessLabel = m => `${GRADE}-${m.cls}반 · ${m.mode === "group" ? "모둠" : "개별"} · ${fmtDate(m.createdAt)}`;
+const gradeOf = m => m?.grade ?? GRADE;
+const sessLabel = m => `${gradeOf(m)}-${m.cls}반 · ${m.mode === "group" ? "모둠" : "개별"} · ${fmtDate(m.createdAt)}`;
 const nameOf = st => showNames ? esc(st?.name || "") : "•••";
 
 // ---------- 로그인 ----------
@@ -167,7 +168,7 @@ function stageHtml(c) {
     return `<div class="card stage"><div class="waitbox"><div id="qr"></div>
       <div><div class="sub" style="font-weight:700">QR을 찍거나 주소로 들어오세요</div>
       <div class="url">${esc(STUDENT_URL)}</div>
-      <div style="margin-top:14px;font-size:22px;font-weight:800">${GRADE}학년 ${esc(m.cls)}반 · ${c.group ? "👥 모둠" : "🙋 개별"} — 입장 <span style="color:var(--main)">${on}명</span></div></div></div></div>`;
+      <div style="margin-top:14px;font-size:22px;font-weight:800">${gradeOf(m)}학년 ${esc(m.cls)}반 · ${c.group ? "👥 모둠" : "🙋 개별"} — 입장 <span style="color:var(--main)">${on}명</span></div></div></div></div>`;
   }
   if (cur.phase === "end") {
     return `<div class="card stage" style="text-align:center;padding:40px"><div style="font-size:60px">🎉</div>
@@ -387,9 +388,10 @@ const $modal = document.getElementById("modal");
 const mode = () => document.querySelector('input[name="mMode"]:checked').value;
 function refreshLinkOptions() {
   const cls = document.getElementById("mCls").value;
+  const grade = document.getElementById("mGrade").value;
   const wrap = document.getElementById("mLinkWrap");
   wrap.style.display = mode() === "group" ? "block" : "none";
-  const cands = Object.entries(all).filter(([, s]) => s?.meta && s.meta.mode === "individual" && String(s.meta.cls) === String(cls))
+  const cands = Object.entries(all).filter(([, s]) => s?.meta && s.meta.mode === "individual" && String(s.meta.cls) === String(cls) && String(gradeOf(s.meta)) === String(grade))
     .sort((a, b) => (b[1].meta.createdAt || 0) - (a[1].meta.createdAt || 0));
   document.getElementById("mLink").innerHTML =
     cands.map(([k, s], i) => `<option value="${k}" ${i === 0 ? "selected" : ""}>${esc(sessLabel(s.meta))} · ${list(s.students).length}명</option>`).join("")
@@ -398,9 +400,11 @@ function refreshLinkOptions() {
 document.getElementById("newBtn").onclick = () => { document.getElementById("mErr").textContent = ""; refreshLinkOptions(); $modal.classList.add("on"); };
 document.getElementById("mCancel").onclick = () => $modal.classList.remove("on");
 document.getElementById("mCls").oninput = refreshLinkOptions;
+document.getElementById("mGrade").onchange = refreshLinkOptions;
 document.querySelectorAll('input[name="mMode"]').forEach(r => r.onchange = refreshLinkOptions);
 document.getElementById("mOk").onclick = async () => {
   const cls = parseInt(document.getElementById("mCls").value, 10);
+  const grade = parseInt(document.getElementById("mGrade").value, 10);
   if (!(cls >= 1 && cls <= 20)) { document.getElementById("mErr").textContent = "반을 입력해 주세요."; return; }
   if (activeSid && all[activeSid]?.meta?.status === "open" &&
       !confirm("지금 진행 중인 세션이 있어요. 그 세션을 종료하고 새로 시작할까요?")) return;
@@ -408,7 +412,7 @@ document.getElementById("mOk").onclick = async () => {
   const linked = md === "group" ? (document.getElementById("mLink").value || null) : null;
   const newRef = push(ref(db, "sessions"));
   const u = {
-    [`sessions/${newRef.key}/meta`]: { cls, mode: md, linked, status: "open", createdAt: serverTimestamp(), current: { q: -1, phase: "wait" } },
+    [`sessions/${newRef.key}/meta`]: { grade, cls, mode: md, linked, status: "open", createdAt: serverTimestamp(), current: { q: -1, phase: "wait" } },
     "control/activeSessionId": newRef.key
   };
   if (activeSid && all[activeSid]?.meta?.status === "open") u[`sessions/${activeSid}/meta/status`] = "closed";
@@ -425,7 +429,7 @@ function exportXlsx(c) {
   const wb = XLSX.utils.book_new();
   // 1) 학생별
   const rows = students.map(([n, st]) => {
-    const r = { 반: `${GRADE}-${m.cls}`, 번호: +n, 이름: st.name };
+    const r = { 반: `${gradeOf(m)}-${m.cls}`, 번호: +n, 이름: st.name };
     if (c.group) { r["모둠"] = st.group ? +st.group : ""; r["모둠장"] = st.leader ? "O" : ""; }
     QUESTIONS.forEach((_, q) => {
       const a = at(at(baseAnswers, q), n);
@@ -469,5 +473,5 @@ function exportXlsx(c) {
   }
   const d = new Date(m.createdAt || Date.now());
   const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  XLSX.writeFile(wb, `밸런스게임_${GRADE}-${m.cls}반_${c.group ? "모둠" : "개별"}_${ds}.xlsx`);
+  XLSX.writeFile(wb, `밸런스게임_${gradeOf(m)}-${m.cls}반_${c.group ? "모둠" : "개별"}_${ds}.xlsx`);
 }
