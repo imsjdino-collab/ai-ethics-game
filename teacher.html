@@ -97,6 +97,144 @@
   .radio label:has(input:checked){border-color:var(--main);background:#f1edff;color:var(--main)}
   .err{color:#d93025;font-weight:600}
   @media (max-width:800px){ .vs{grid-template-columns:1fr} .reasons{grid-template-columns:1fr} .opt{font-size:20px} }
+  .navbtn{position:fixed;left:14px;bottom:14px;z-index:20;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;background:#fff;color:var(--sub);box-shadow:0 2px 10px rgba(60,40,140,.15);text-decoration:none}
+</style>
+</head>
+<body>
+<header id="hdr" style="display:none">
+  <div class="logo">AI 윤리 <b>밸런스</b> <i>게임</i> · 교사</div>
+  <select id="sessSel"></select>
+  <button class="btn main" id="newBtn">＋ 새 세션</button>
+  <span class="sp"></span>
+  <button class="btn ghost" id="nameBtn"></button>
+  <button class="btn ghost" id="outBtn">로그아웃</button>
+</header>
+<main id="app"></main>
+
+<div class="modal" id="modal"><div class="card">
+  <h2>새 세션 시작</h2>
+  <label>반</label>
+  <input id="mCls" type="number" min="1" max="20" placeholder="예: 3">
+  <label>활동 방식</label>
+  <div class="radio">
+    <label><input type="radio" name="mMode" value="individual" checked> 🙋 개별</label>
+    <label><input type="radio" name="mMode" value="group"> 👥 모둠</label>
+  </div>
+  <div id="mLinkWrap" style="display:none">
+    <label>연결할 개별 세션 (토의 전후 비교용)</label>
+    <select class="f" id="mLink"></select>
+    <div class="sub" style="font-size:13px;margin-top:-6px;margin-bottom:12px">연결하면 1교시 개별 답을 그대로 쓰고 바로 모둠 토의부터 시작해요.<br>연결하지 않으면 이 세션 안에서 '각자 선택 → 모둠 토의' 순서로 진행해요.</div>
+  </div>
+  <div class="err" id="mErr"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+    <button class="btn ghost" id="mCancel">취소</button>
+    <button class="btn main" id="mOk">세션 시작</button>
+  </div>
+</div></div>
+
+<a class="navbtn" href="index.html" target="_blank">🙋 학생 화면 ↗</a>
+<script type="module" src="teacher.js?v=3"></script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교사 화면 · AI 윤리 밸런스 게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f4ff; --ink:#1f1d2b; --sub:#6b6880; --line:#e4e0f5; --card:#fff;
+    --a:#ff6b5e; --a-soft:#ffe9e6; --b:#3d7bff; --b-soft:#e6eeff; --main:#6c4bff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Pretendard,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  button{font:inherit;cursor:pointer}
+  header{display:flex;gap:10px;align-items:center;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);
+         position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .logo{font-weight:800;font-size:18px;margin-right:8px}
+  header .logo b{color:var(--a)} header .logo i{color:var(--b);font-style:normal}
+  header select{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;max-width:340px}
+  header .sp{flex:1}
+  .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:#efeaff;color:var(--main)}
+  .btn.main{background:var(--main);color:#fff} .btn.red{background:#ffe3e0;color:#c62d1f}
+  .btn.ghost{background:#fff;border:2px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.sm{padding:4px 9px;font-size:13px;border-radius:8px}
+  main{max-width:1280px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border-radius:18px;padding:20px;box-shadow:0 2px 14px rgba(60,40,140,.07);margin-bottom:18px}
+  h2{margin:0 0 12px;font-size:20px} h3{margin:0 0 10px;font-size:17px}
+  .sub{color:var(--sub)}
+  .ctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .ctrl .state{font-weight:800;font-size:18px;margin-right:auto}
+  .ctrl .state small{display:block;font-size:13px;color:var(--sub);font-weight:600}
+  /* 무대 */
+  .stage .qhead{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+  .qnum{background:var(--ink);color:#fff;border-radius:999px;padding:6px 16px;font-weight:800;font-size:18px}
+  .kw{background:#efeaff;color:var(--main);border-radius:999px;padding:6px 14px;font-weight:700}
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch}
+  .vs .mid{align-self:center;font-weight:900;font-size:30px;color:var(--sub)}
+  .opt{border-radius:22px;padding:26px;font-size:26px;font-weight:800;line-height:1.45;position:relative;overflow:hidden}
+  .opt .tag{display:inline-block;font-size:18px;color:#fff;border-radius:8px;padding:2px 12px;margin-bottom:10px}
+  .opt.A{background:var(--a-soft)} .opt.A .tag{background:var(--a)}
+  .opt.B{background:var(--b-soft)} .opt.B .tag{background:var(--b)}
+  .opt .pct{font-size:54px;font-weight:900;margin-top:14px}
+  .opt.A .pct{color:var(--a)} .opt.B .pct{color:var(--b)}
+  .opt .cnt{font-size:18px;color:var(--sub);font-weight:700}
+  .talk{margin-top:16px;font-size:20px;font-weight:700;color:var(--main);text-align:center}
+  .waitbox{display:flex;gap:30px;align-items:center;justify-content:center;padding:10px}
+  .waitbox .url{font-size:22px;font-weight:800;word-break:break-all}
+  #qr{background:#fff;padding:12px;border-radius:12px}
+  /* 현황 */
+  .stats{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .stat{background:#f4f2fc;border-radius:14px;padding:10px 16px;font-weight:700}
+  .stat b{font-size:26px}
+  .stat.warn{background:#fff3df}
+  .bar{height:34px;border-radius:12px;overflow:hidden;display:flex;background:#eee;margin:8px 0}
+  .bar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;min-width:0}
+  .bar .A{background:var(--a)} .bar .B{background:var(--b)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .tabs button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-weight:700}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .reasons{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .reasons .col h3{display:flex;gap:8px;align-items:center}
+  .rs{background:#fafafe;border-left:5px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;line-height:1.5}
+  .rs.A{border-color:var(--a)} .rs.B{border-color:var(--b)}
+  .rs small{color:var(--sub);font-weight:700}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid var(--line);text-align:center}
+  th{font-size:14px;color:var(--sub)}
+  .pill{display:inline-block;padding:3px 12px;border-radius:999px;color:#fff;font-weight:800}
+  .pill.A{background:var(--a)} .pill.B{background:var(--b)} .pill.none{background:#bbb}
+  .flip{color:#c62d1f;font-weight:800}
+  .summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:700;margin-bottom:14px}
+  .summary .box{background:#f4f2fc;border-radius:14px;padding:12px 16px;text-align:center}
+  .summary .box b{display:block;font-size:24px}
+  .summary .arrow{font-size:24px;color:var(--sub)}
+  /* 명단 */
+  .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .st{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;font-size:14px}
+  .st .top{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+  .st .nm{color:var(--sub);margin:2px 0 6px}
+  .st .acts{display:flex;gap:4px;flex-wrap:wrap}
+  .st.sub-ok{border-color:#38c172;background:#effaf3}
+  .gbox{border:2px dashed var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .legend{font-size:13px;color:var(--sub)}
+  /* 로그인·모달 */
+  .login{max-width:380px;margin:80px auto}
+  input,select.f{width:100%;font:inherit;font-size:16px;padding:11px 13px;border:2px solid var(--line);border-radius:10px;margin:6px 0 12px}
+  .modal{position:fixed;inset:0;background:rgba(20,15,40,.45);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.on{display:flex}
+  .modal .card{width:min(460px,92vw)}
+  .radio{display:flex;gap:10px;margin:6px 0 12px}
+  .radio label{flex:1;border:2px solid var(--line);border-radius:12px;padding:12px;font-weight:700;text-align:center;cursor:pointer}
+  .radio input{display:none}
+  .radio label:has(input:checked){border-color:var(--main);background:#f1edff;color:var(--main)}
+  .err{color:#d93025;font-weight:600}
+  @media (max-width:800px){ .vs{grid-template-columns:1fr} .reasons{grid-template-columns:1fr} .opt{font-size:20px} }
 </style>
 </head>
 <body>
