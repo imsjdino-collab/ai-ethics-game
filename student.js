@@ -8,7 +8,7 @@ const $app = document.getElementById("app");
 const $who = document.getElementById("who");
 
 let uid = null;
-let sid = null;          // 현재 세션 id
+let sid = undefined;          // 현재 세션 id
 let meta = null;         // 세션 정보
 let me = null;           // 내 번호(문자열)
 let student = null;      // {num,name,group,leader}
