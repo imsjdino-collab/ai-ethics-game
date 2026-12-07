@@ -22,7 +22,7 @@ export const db = getDatabase(app);
 export const GRADE = 2;          // 학년
 export const MAX_GROUP = 6;      // 모둠 최대 인원
 export const GROUP_COUNT = 8;    // 모둠 개수(선택지)
-export const MIN_REASON = 15;    // 이유 최소 글자 수(공백 제외)
+export const MIN_REASON = 10;    // 이유 최소 글자 수(공백 제외)
 
 // ===== 문제 8개 =====
 export const QUESTIONS = [
