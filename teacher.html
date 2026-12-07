@@ -97,6 +97,21 @@
   .radio label:has(input:checked){border-color:var(--main);background:#f1edff;color:var(--main)}
   .err{color:#d93025;font-weight:600}
   @media (max-width:800px){ .vs{grid-template-columns:1fr} .reasons{grid-template-columns:1fr} .opt{font-size:20px} }
+  /* 결과만 크게 보기 */
+  body.focus header, body.focus .navbtn{display:none !important}
+  body.focus main{max-width:1500px;padding:26px 30px 100px}
+  .fq{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+  .fcount{margin-left:auto;color:var(--sub);font-size:18px;font-weight:800}
+  .fsub{font-size:17px;font-weight:800;color:var(--sub);margin:16px 0 4px}
+  .freasons{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+  .freasons h3{font-size:20px;display:flex;gap:8px;align-items:center}
+  .freasons .rs{font-size:19px;padding:12px 14px}
+  .rs.new{animation:pop .7s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+  .fbar{position:fixed;right:16px;bottom:16px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.95);
+        border-radius:14px;padding:6px;box-shadow:0 2px 14px rgba(60,40,140,.18);z-index:40;opacity:.3;transition:opacity .2s}
+  .fbar:hover{opacity:1}
+  .fbar .qi{font-weight:800;padding:0 6px}
   .navbtn{position:fixed;left:14px;bottom:14px;z-index:20;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;background:#fff;color:var(--sub);box-shadow:0 2px 10px rgba(60,40,140,.15);text-decoration:none}
 </style>
 </head>
@@ -106,6 +121,7 @@
   <select id="sessSel"></select>
   <button class="btn main" id="newBtn">＋ 새 세션</button>
   <span class="sp"></span>
+  <button class="btn" id="focusBtn">📺 결과만 크게 보기</button>
   <button class="btn ghost" id="nameBtn"></button>
   <button class="btn ghost" id="outBtn">로그아웃</button>
 </header>
@@ -140,6 +156,6 @@
 </div></div>
 
 <a class="navbtn" href="index.html" target="_blank">🙋 학생 화면 ↗</a>
-<script type="module" src="teacher.js?v=5"></script>
+<script type="module" src="teacher.js?v=6"></script>
 </body>
 </html>

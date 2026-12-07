@@ -17,6 +17,8 @@ let viewQ = null;         // 결과 탭(null = 현재 문제 따라가기)
 let showNames = false;    // 이름 표시
 let showMissing = false;  // 미제출 번호 펼치기
 let listening = false;
+let focusMode = false;     // 결과만 크게 보기
+let seen = null;          // 이미 화면에 나온 의견(새 의견 애니메이션용)
 
 // ---------- 유틸 ----------
 const list = o => Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined);
@@ -137,8 +139,67 @@ function render() {
       <p class="sub">위의 <b>＋ 새 세션</b>을 눌러 반과 활동 방식을 고르고 시작하세요.</p></div>`;
     return;
   }
+  document.body.classList.toggle("focus", focusMode);
+  if (focusMode) { $app.innerHTML = focusHtml(c); bindFocus(c); return; }
   $app.innerHTML = controlHtml(c) + stageHtml(c) + statsHtml(c) + resultsHtml(c) + rosterHtml(c);
   bindAfterRender(c);
+}
+
+// ---------- 결과만 크게 보기 ----------
+function focusHtml(c) {
+  const { S, m, cur, baseAnswers } = c;
+  const vq = viewQ ?? Math.min(Math.max(cur.q, 0), QUESTIONS.length - 1);
+  const Q = QUESTIONS[vq];
+  const ans = at(baseAnswers, vq);
+  const t = tally(ans);
+  const fresh = seen !== null;
+  if (!seen) seen = new Set();
+  const isNew = k => { const n = fresh && !seen.has(k); seen.add(k); return n ? " new" : ""; };
+  const side = s => `<div class="opt ${s}"><span class="tag">${s}</span><br>${esc(s === "A" ? Q.a : Q.b)}
+    <div class="pct">${pct(t[s], t.T)}%</div><div class="cnt">${t[s]}명</div></div>`;
+  const col = s => {
+    const items = list(ans).filter(([, v]) => v.choice === s).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+    return `<div><h3><span class="pill ${s}">${s}</span> ${items.length}명</h3>
+      ${items.map(([n, v]) => `<div class="rs ${s}${isNew(`${vq}-${n}`)}">${esc(v.reason)}</div>`).join("") || `<p class="sub">아직 없어요</p>`}</div>`;
+  };
+  let groupPart = "";
+  if (c.group) {
+    const f = tally(at(S.after, vq));
+    const gr = list(at(S.groupReason, vq)).sort(byNum);
+    groupPart = `<div class="fsub">토의 후 내 생각</div>${barHtml(f)}
+      ${gr.length ? `<div class="fsub">모둠 이유</div>${gr.map(([g, r]) => {
+        const gc = at(at(S.groupChoice, vq), g)?.choice || "";
+        return `<div class="rs ${gc}${isNew(`${vq}-g${g}`)}" style="font-size:19px"><b>${g}모둠 ${gc ? `<span class="pill ${gc}">${gc}</span>` : ""}</b> ${esc(r)}</div>`;
+      }).join("")}` : ""}`;
+  }
+  const live = selSid === activeSid && m.status === "open" && m.pace !== "self";
+  const steps = buildSteps(m), i = stepIndex(m), next = live ? steps[i + 1] : null;
+  return `<div class="stage">
+    <div class="fq"><span class="qnum">${vq + 1} / ${QUESTIONS.length}</span><span class="kw">${esc(Q.key)}</span>
+      <span class="fcount">응답 ${t.T}명</span></div>
+    <div class="vs">${side("A")}<div class="mid">VS</div>${side("B")}</div>
+    ${groupPart}
+    <div class="freasons">${col("A")}${col("B")}</div></div>
+    <div class="fbar">
+      <button class="btn ghost sm" id="fPrev" ${vq > 0 ? "" : "disabled"}>◀</button>
+      <span class="qi">${vq + 1}번</span>
+      <button class="btn ghost sm" id="fNext" ${vq < QUESTIONS.length - 1 ? "" : "disabled"}>▶</button>
+      ${next ? `<button class="btn main sm" id="fStep">${nextLabel(next)} ▶</button>` : ""}
+      <button class="btn sm" id="fClose">✕ 나가기</button>
+    </div>`;
+}
+
+function bindFocus(c) {
+  const $ = id => document.getElementById(id);
+  const vq = viewQ ?? Math.min(Math.max(c.cur.q, 0), QUESTIONS.length - 1);
+  if ($("fPrev")) $("fPrev").onclick = () => { viewQ = Math.max(0, vq - 1); render(); };
+  if ($("fNext")) $("fNext").onclick = () => { viewQ = Math.min(QUESTIONS.length - 1, vq + 1); render(); };
+  if ($("fClose")) $("fClose").onclick = () => { focusMode = false; render(); };
+  if ($("fStep")) $("fStep").onclick = () => {
+    const steps = buildSteps(c.m), s = steps[stepIndex(c.m) + 1]; if (!s) return;
+    viewQ = null;
+    update(ref(db, `sessions/${selSid}/meta`), { current: s });
+  };
 }
 
 // ---------- 진행 컨트롤 ----------
@@ -432,6 +493,15 @@ function bindAfterRender(c) {
 // 상단 버튼
 $sel.onchange = () => { selSid = $sel.value; viewQ = null; showMissing = false; render(); };
 document.getElementById("nameBtn").onclick = () => { showNames = !showNames; render(); };
+document.getElementById("focusBtn").onclick = () => { focusMode = true; seen = null; render(); window.scrollTo(0, 0); };
+document.addEventListener("keydown", e => {
+  if (!focusMode) return;
+  const c = selSid ? ctx(selSid) : null; if (!c) return;
+  const vq = viewQ ?? Math.min(Math.max(c.cur.q, 0), QUESTIONS.length - 1);
+  if (e.key === "Escape") { focusMode = false; render(); }
+  if (e.key === "ArrowLeft" && vq > 0) { viewQ = vq - 1; render(); }
+  if (e.key === "ArrowRight" && vq < QUESTIONS.length - 1) { viewQ = vq + 1; render(); }
+});
 document.getElementById("outBtn").onclick = () => signOut(auth).then(() => location.reload());
 
 // ---------- 새 세션 ----------
