@@ -1,5 +1,5 @@
 // ===== 교사 화면 =====
-import { auth, db, TEACHER_UID, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js";
+import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=7";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { ref, onValue, push, set, update, serverTimestamp }
@@ -34,7 +34,7 @@ const nameOf = st => showNames ? esc(st?.name || "") : "•••";
 // ---------- 로그인 ----------
 onAuthStateChanged(auth, u => {
   if (!u) return renderLogin();
-  if (u.uid !== TEACHER_UID) {
+  if (!isTeacher(u)) {
     signOut(auth);
     return renderLogin("교사 계정이 아니에요. 등록된 교사 계정으로 로그인해 주세요.");
   }

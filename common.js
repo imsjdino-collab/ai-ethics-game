@@ -13,7 +13,11 @@ export const firebaseConfig = {
   appId: "1:1034943050626:web:7306b96ece1e15629b159b"
 };
 
-export const TEACHER_UID = "W2i4pSUoT6U5x7kuqKvdlbgRs1f2";
+// 교사 계정 (여러 명 등록 가능) — UID 또는 이메일 중 하나만 맞으면 교사로 인정
+export const TEACHER_UIDS = ["W2i4pSUoT6U5x7kuqKvdlbgRs1f2"];
+export const TEACHER_EMAILS = ["kite2@senedu.kr"];
+export const isTeacher = u => !!u && (TEACHER_UIDS.includes(u.uid) ||
+  TEACHER_EMAILS.includes((u.email || "").toLowerCase()));
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
