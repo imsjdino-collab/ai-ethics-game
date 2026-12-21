@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교사 진행 멘트 · AI 윤리 밸런스 게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{--bg:#f6f4ff;--ink:#1f1d2b;--sub:#6b6880;--line:#e4e0f5;--main:#6c4bff;--a:#ff6b5e;--b:#3d7bff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Pretendard,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.75}
+  .bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+       padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+  .bar .logo{font-weight:800;margin-right:auto}
+  .bar .logo b{color:var(--a)} .bar .logo i{color:var(--b);font-style:normal}
+  .btn{border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;
+       background:#efeaff;color:var(--main);text-decoration:none}
+  .btn.main{background:var(--main);color:#fff}
+  main{max-width:860px;margin:20px auto;padding:28px 32px;background:#fff;border-radius:18px;
+       box-shadow:0 2px 14px rgba(60,40,140,.07)}
+  h1{font-size:26px;margin:0 0 4px}
+  .date{color:var(--sub);font-size:14px;margin-bottom:16px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:18px;border-top:2px solid var(--line)}
+  p{margin:10px 0}
+  a{color:var(--main);word-break:break-all}
+  strong{color:var(--main)}
+  table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f4f2fc;font-size:14px;color:var(--sub)}
+  td:nth-child(2){white-space:nowrap;letter-spacing:2px;font-weight:700}
+  td.ans{white-space:nowrap;cursor:pointer;font-weight:800}
+  td.ans span{filter:blur(6px);transition:filter .2s;user-select:none}
+  td.ans.show span, body.all td.ans span{filter:none;user-select:auto}
+  nav.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+  nav.toc a{background:#f4f2fc;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:700;text-decoration:none}
+  @media print{
+    body{background:#fff}.bar,nav.toc{display:none}
+    main{box-shadow:none;margin:0;max-width:none;padding:0}
+    td.ans span{filter:none}
+    h2{break-after:avoid} table{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="logo">AI 윤리 <b>밸런스</b> <i>게임</i> · 교사 진행 멘트</div>
+  <button class="btn" id="allBtn">정답 모두 보기</button>
+  <button class="btn main" onclick="print()">🖨 인쇄 / PDF 저장</button>
+  <a class="btn" href="teacher.html">교사 화면으로</a>
+</div>
+<main>
+<div id="doc">{{BODY}}</div>
+</main>
+<script>
+  const doc=document.getElementById("doc");
+  const h1=doc.querySelector("h1");
+  const d=document.createElement("div"); d.className="date"; d.textContent="마지막 수정 {{DATE}}";
+  h1.after(d);
+  // 목차
+  const nav=document.createElement("nav"); nav.className="toc";
+  doc.querySelectorAll("h2").forEach((h,i)=>{h.id="s"+i;
+    const a=document.createElement("a"); a.href="#s"+i; a.textContent=h.textContent.split(" — ")[0]; nav.append(a);});
+  d.after(nav);
+  // 정답 칸: 누르면 보이기
+  doc.querySelectorAll("td.ans").forEach(td=>td.onclick=()=>td.classList.toggle("show"));
+  const allBtn=document.getElementById("allBtn");
+  allBtn.onclick=()=>{document.body.classList.toggle("all");
+    allBtn.textContent=document.body.classList.contains("all")?"정답 가리기":"정답 모두 보기";};
+</script>
+</body>
+</html>
