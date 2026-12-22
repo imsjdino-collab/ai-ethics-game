@@ -1,5 +1,5 @@
 // ===== 교사 화면 =====
-import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=8";
+import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=9";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { ref, onValue, push, set, update, serverTimestamp }
@@ -32,11 +32,12 @@ const sessLabel = m => `${gradeOf(m)}-${m.cls}반 · ${m.mode === "group" ? "모
 const nameOf = st => showNames ? esc(st?.name || "") : "•••";
 
 // ---------- 로그인 ----------
+let notTeacherMsg = "";
 onAuthStateChanged(auth, u => {
-  if (!u) return renderLogin();
+  if (!u) { const m = notTeacherMsg; notTeacherMsg = ""; return renderLogin(m); }
   if (!isTeacher(u)) {
-    signOut(auth);
-    return renderLogin("교사 계정이 아니에요. 등록된 교사 계정으로 로그인해 주세요.");
+    notTeacherMsg = "교사 계정으로 등록되지 않은 계정이에요. (" + (u.email || u.uid) + ")";
+    return signOut(auth);
   }
   $hdr.style.display = "flex";
   if (!listening) startListening();

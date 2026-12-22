@@ -14,8 +14,8 @@ export const firebaseConfig = {
 };
 
 // 교사 계정 (여러 명 등록 가능) — UID 또는 이메일 중 하나만 맞으면 교사로 인정
-export const TEACHER_UIDS = ["W2i4pSUoT6U5x7kuqKvdlbgRs1f2", "5PpKob38wmPpiZQXN9ZaIh1zB8m1", "24M9YdKR1CZfunSNTurMxLNOyo93"];
-export const TEACHER_EMAILS = ["kite2@senedu.kr"];
+export const TEACHER_UIDS = ["W2i4pSUoT6U5x7kuqKvdlbgRs1f2", "5PpKob38wmPpiZQXN9ZaIh1zB8m1"];
+export const TEACHER_EMAILS = ["kite2@senedu.kr", "imsjdino@gmail.com"];
 export const isTeacher = u => !!u && (TEACHER_UIDS.includes(u.uid) ||
   TEACHER_EMAILS.includes((u.email || "").toLowerCase()));
 
