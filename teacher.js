@@ -1,6 +1,6 @@
 // ===== 교사 화면 =====
 import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=8";
-import { signInWithEmailAndPassword, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup }
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { ref, onValue, push, set, update, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -48,20 +48,7 @@ function renderLogin(msg = "") {
     <input id="em" type="email" placeholder="이메일" autocomplete="username">
     <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password">
     <button class="btn main" id="lg" style="width:100%;padding:12px">로그인</button>
-    <div style="display:flex;align-items:center;gap:8px;margin:14px 0;color:#6b6880;font-size:13px">
-      <span style="flex:1;height:1px;background:#e4e0f5"></span>또는<span style="flex:1;height:1px;background:#e4e0f5"></span></div>
-    <button class="btn ghost" id="gg" style="width:100%;padding:12px">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width:18px;vertical-align:-4px;margin-right:6px">Google로 로그인</button>
     <p class="err" id="le">${esc(msg)}</p></div>`;
-  document.getElementById("gg").onclick = async () => {
-    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-    catch (e) {
-      const m = e.code === "auth/unauthorized-domain" ? "Firebase 콘솔에서 이 주소(승인된 도메인)를 추가해 주세요."
-        : e.code === "auth/operation-not-allowed" ? "Firebase 콘솔에서 Google 로그인을 사용 설정해 주세요."
-        : e.code === "auth/popup-closed-by-user" ? "" : "Google 로그인에 실패했어요. (" + e.code + ")";
-      document.getElementById("le").textContent = m;
-    }
-  };
   const go = async () => {
     try { await signInWithEmailAndPassword(auth, em.value.trim(), pw.value); }
     catch (e) { document.getElementById("le").textContent = "이메일 또는 비밀번호를 확인해 주세요."; }
