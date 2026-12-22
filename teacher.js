@@ -1,5 +1,5 @@
 // ===== 교사 화면 =====
-import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=7";
+import { auth, db, isTeacher, QUESTIONS, GRADE, GROUP_COUNT, buildSteps, stepIndex, esc } from "./common.js?v=8";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { ref, onValue, push, set, update, serverTimestamp }
